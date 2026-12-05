@@ -126,7 +126,15 @@ export async function loadBusyMinutesByDate(
   const taskRows: { date: string; minutes: number }[] = await db
     .select({ date: tasks.date, minutes: tasks.minutes })
     .from(tasks)
-    .where(and(ne(tasks.subjectId, subjectId), inArray(tasks.status, ['todo', 'doing'])));
+    // Only the active plan of each subject: a superseded plan's tasks stay `todo` but are no longer in the calendar.
+    .innerJoin(studyPlans, eq(studyPlans.id, tasks.planId))
+    .where(
+      and(
+        ne(tasks.subjectId, subjectId),
+        inArray(tasks.status, ['todo', 'doing']),
+        eq(studyPlans.status, 'active'),
+      ),
+    );
   for (const row of taskRows) busy[row.date] = (busy[row.date] ?? 0) + row.minutes;
 
   const eventRows: { date: string }[] = await db
